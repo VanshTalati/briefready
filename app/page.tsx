@@ -1,0 +1,1 @@
+"use client"; import React, { useState } from "react"; import { Sparkles, CheckCircle, AlertTriangle, HelpCircle, FileText } from "lucide-react"; export default function Home() { const [inputText, setInputText] = useState(""); const [loading, setLoading] = useState(false); const [result, setResult] = useState
