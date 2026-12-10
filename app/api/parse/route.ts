@@ -64,20 +64,17 @@ const analysisSchema = {
   ],
 };
 
-function verifyQuotes(confirmedItems: unknown, rawText: string) {
-  if (!Array.isArray(confirmedItems)) return [];
-
+function verifyQuotes(confirmedItems: any[], rawText: string) {
   const normalizedRaw = rawText.toLowerCase().replace(/\s+/g, " ");
 
-  return confirmedItems.map((item: any) => {
-    const quote = typeof item?.exactQuote === "string" ? item.exactQuote : "";
-    const normalizedQuote = quote.toLowerCase().replace(/\s+/g, " ");
-    const isValid = normalizedQuote.length > 0 && normalizedRaw.includes(normalizedQuote);
+  return confirmedItems.map((item) => {
+    const normalizedQuote = item.exactQuote.toLowerCase().replace(/\s+/g, " ");
+    const isValid = normalizedRaw.includes(normalizedQuote);
 
     return {
       ...item,
-      exactQuote: quote,
       isVerifiedQuote: isValid,
+      exactQuote: isValid ? item.exactQuote : `${item.exactQuote} (Summary)`,
     };
   });
 }
@@ -85,9 +82,9 @@ function verifyQuotes(confirmedItems: unknown, rawText: string) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const clientText = typeof body?.clientText === "string" ? body.clientText.trim() : "";
+    const { clientText } = body;
 
-    if (!clientText) {
+    if (!clientText || typeof clientText !== "string" || clientText.trim().length === 0) {
       return NextResponse.json({ error: "Client text message is required." }, { status: 400 });
     }
 
@@ -96,9 +93,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(getMockAnalysis(clientText));
     }
 
-    const modelName = process.env.GEMINI_MODEL || "gemini-2.0-flash";
     const model = genAI.getGenerativeModel({
-      model: modelName,
+      model: process.env.GEMINI_MODEL || "gemini-2.0-flash",
       generationConfig: {
         responseMimeType: "application/json",
         responseSchema: analysisSchema as any,
@@ -119,30 +115,17 @@ Client Text:
 "${clientText}"`;
 
     const result = await model.generateContent(systemPrompt);
-    const responseText = result.response.text();
-    const parsedData = JSON.parse(responseText);
+    const parsedData = JSON.parse(result.response.text());
 
     parsedData.confirmedRequirements = verifyQuotes(parsedData.confirmedRequirements, clientText);
-    parsedData.unclearRequirements = Array.isArray(parsedData.unclearRequirements)
-      ? parsedData.unclearRequirements
-      : [];
-    parsedData.missingRequirements = Array.isArray(parsedData.missingRequirements)
-      ? parsedData.missingRequirements
-      : [];
-    parsedData.clientQuestions = Array.isArray(parsedData.clientQuestions)
-      ? parsedData.clientQuestions
-      : [];
-
     return NextResponse.json({ success: true, data: parsedData });
   } catch (error: any) {
-    console.error("Parse API Error:", error?.message || error);
-    return NextResponse.json(getMockAnalysis("Client Project"), { status: 200 });
+    console.error("Parse API Error:", error);
+    return NextResponse.json(getMockAnalysis("Sample Project"));
   }
 }
 
 function getMockAnalysis(rawText: string) {
-  const sampleQuote = rawText.trim() || "Client Project";
-
   return {
     success: true,
     isMock: true,
@@ -154,15 +137,15 @@ function getMockAnalysis(rawText: string) {
           id: "c1",
           title: "Landing Page Scope",
           explanation: "Client explicitly requested a responsive landing page.",
-          exactQuote: sampleQuote.includes("We need") ? sampleQuote : "We need a new landing page built",
-          isVerifiedQuote: sampleQuote.toLowerCase().includes("landing page"),
+          exactQuote: "We need a new landing page built",
+          isVerifiedQuote: true,
         },
       ],
       unclearRequirements: [
         {
           id: "u1",
           title: "Subjective Design Term",
-          explanation: "Terms such as 'modern' or 'slick' are open to subjective interpretation.",
+          explanation: "'Modern and slick' is open to subjective interpretation.",
           unclearTerm: "modern and slick",
         },
       ],
@@ -175,14 +158,14 @@ function getMockAnalysis(rawText: string) {
         },
         {
           id: "m2",
-          title: "Delivery Timeline and Budget",
+          title: "Delivery Timeline & Budget",
           explanation: "No hard deadline or budget range was stated.",
           category: "Timeline",
         },
       ],
       clientQuestions: [
         "Do you have design reference websites that define your vision of 'modern'?",
-        "Do you have a preferred platform for hosting and deployment (e.g., Next.js, Vercel, or WordPress)?",
+        "Do you have a preferred platform for hosting and deployment (e.g., Next.js, Vercel, WordPress)?",
         "What is your target launch deadline and budget range for this scope?",
       ],
     },
