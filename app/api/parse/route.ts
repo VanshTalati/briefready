@@ -67,14 +67,15 @@ const analysisSchema = {
 function verifyQuotes(confirmedItems: any[], rawText: string) {
   const normalizedRaw = rawText.toLowerCase().replace(/\s+/g, " ");
 
-  return confirmedItems.map((item) => {
-    const normalizedQuote = item.exactQuote.toLowerCase().replace(/\s+/g, " ");
-    const isValid = normalizedRaw.includes(normalizedQuote);
+  return confirmedItems.map(function (item) {
+    const exactQuote = typeof item.exactQuote === "string" ? item.exactQuote : "";
+    const normalizedQuote = exactQuote.toLowerCase().replace(/\s+/g, " ");
+    const isValid = normalizedQuote.length > 0 && normalizedRaw.includes(normalizedQuote);
 
     return {
       ...item,
       isVerifiedQuote: isValid,
-      exactQuote: isValid ? item.exactQuote : `${item.exactQuote} (Summary)`,
+      exactQuote: isValid ? exactQuote : `${exactQuote} (Summary)`,
     };
   });
 }
