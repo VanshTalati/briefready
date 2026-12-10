@@ -1,13 +1,15 @@
-import React from "react";
+import type { ReactNode } from "react";
 
 export const metadata = {
   title: "BriefReady — Scope Audit",
   description: "AI Client Request Audit Tool",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+type RootLayoutProps = Readonly<{
+  children: ReactNode;
+}>;
+
+export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="en">
       <head>
